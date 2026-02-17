@@ -7,7 +7,7 @@ into HTML fragments for the dashboard.
 from html import escape
 from typing import Any
 
-from extractor.core.config import ConfidenceThresholds
+from fundreader.core.config import ConfidenceThresholds
 
 
 def is_extracted_value(obj: Any) -> bool:

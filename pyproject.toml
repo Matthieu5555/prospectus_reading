@@ -1,7 +1,7 @@
 [project]
-name = "prospectus-v2"
+name = "fundreader"
 version = "0.1.0"
-description = "UCITS prospectus entity extraction using autonomous agents"
+description = "Extract structured data from UCITS fund prospectuses using LLM agents"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
@@ -16,11 +16,11 @@ dependencies = [
 ]
 
 [project.scripts]
-extract = "extractor.cli:main"
+extract = "fundreader.cli:main"
 visualize = "visualizer.generate_html_report:main"
 
 [tool.setuptools.packages.find]
-include = ["extractor*", "visualizer*"]
+include = ["fundreader*", "visualizer*"]
 
 [dependency-groups]
 dev = [
