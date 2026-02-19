@@ -3,6 +3,7 @@
 ALL_AGENTS maps agent role names to their Agent instances.
 """
 from fundreader.agents.cartographer import cartographer_agent
+from fundreader.agents.critic import critic_agent
 from fundreader.agents.extractor import extractor_agent
 from fundreader.agents.scout import scout_agent
 from fundreader.agents.strategist import strategist_agent
@@ -14,7 +15,7 @@ ALL_AGENTS = {
     "strategist": strategist_agent,
     "extractor": extractor_agent,
     "table_reader": table_reader_agent,
-    # "critic": added in Story 4.1
+    "critic": critic_agent,
 }
 
 __all__ = ["ALL_AGENTS"]

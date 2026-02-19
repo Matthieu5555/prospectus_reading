@@ -49,8 +49,7 @@ async def extract(
     Returns:
         ExtractResult with graph, constraints, and report.
     """
-    from fundreader.models.constraints import ConstraintRow
-    from fundreader.models.output import Constraint
+    from fundreader.assembler.constraints import extract_constraints
     from fundreader.orchestrator.engine import run_extraction
     from fundreader.orchestrator.state import RuntimeConfig
 
@@ -60,14 +59,7 @@ async def extract(
     graph = await run_extraction(pdf_path, config)
 
     # Build flat constraint list for CSV export
-    constraints: list[ConstraintRow] = []
-    for fund in graph.sub_funds:
-        fund_name = fund.name.value if hasattr(fund.name, "value") else fund.name
-        _add_constraints(constraints, fund.constraints, fund_name, "")
-        for sc in fund.share_classes:
-            sc_name = sc.name.value if hasattr(sc.name, "value") else sc.name
-            isin = sc.isin.value if sc.isin and hasattr(sc.isin, "value") else ""
-            _add_constraints(constraints, sc.constraints, fund_name, isin)
+    constraints = extract_constraints(graph)
 
     # Build report
     report = {
@@ -81,29 +73,3 @@ async def extract(
     }
 
     return ExtractResult(graph=graph, constraints=constraints, report=report)
-
-
-def _add_constraints(
-    rows: list,
-    constraints: list,
-    fund_name: str,
-    isin: str,
-) -> None:
-    """Convert Constraint models to ConstraintRow for CSV export."""
-    from fundreader.models.constraints import ConstraintRow
-
-    for c in constraints:
-        rows.append(ConstraintRow(
-            fund_name=fund_name,
-            isin=isin,
-            constraint_type=c.constraint_type,
-            constraint_text=c.constraint_text,
-            numeric_value=c.numeric_value,
-            unit=c.unit,
-            comparator=c.comparator,
-            scope=c.scope,
-            source_page=c.source_page,
-            source_quote=c.source_quote,
-            confidence=c.confidence,
-            rationale=c.rationale,
-        ))

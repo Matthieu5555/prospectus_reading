@@ -148,6 +148,7 @@ async def _run_full(
     stdout: bool,
 ) -> None:
     """Run the full extraction pipeline."""
+    from fundreader.assembler.constraints import extract_constraints, write_csv
     from fundreader.orchestrator.engine import run_extraction
 
     graph = await run_extraction(pdf_path, config)
@@ -161,6 +162,13 @@ async def _run_full(
         out_file = output_dir / f"{pdf_path.stem}.json"
         out_file.write_text(graph_json)
         print(f"Output written to {out_file}", file=sys.stderr)
+
+        # Write constraint CSV
+        constraints = extract_constraints(graph)
+        if constraints:
+            csv_file = output_dir / f"{pdf_path.stem}_constraints.csv"
+            write_csv(constraints, csv_file)
+            print(f"Constraints written to {csv_file} ({len(constraints)} rows)", file=sys.stderr)
 
     # Summary
     n_funds = len(graph.sub_funds)

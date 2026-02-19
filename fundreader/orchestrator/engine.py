@@ -19,6 +19,7 @@ import fitz  # PyMuPDF
 from agents import Runner, trace
 
 from fundreader.agents.cartographer import cartographer_agent
+from fundreader.agents.critic import critic_agent
 from fundreader.agents.extractor import extractor_agent
 from fundreader.agents.scout import scout_agent
 from fundreader.agents.strategist import strategist_agent
@@ -36,6 +37,7 @@ from fundreader.models.internal import (
     FundExtraction,
     TableExtraction,
     TableLocation,
+    VerificationResult,
 )
 from fundreader.models.output import (
     Constraint,
@@ -255,6 +257,22 @@ async def run_extraction(
             file=sys.stderr,
         )
 
+        # ── Stage 6: Critic (optional verification) ──
+        if config.enable_critic:
+            verifications = await _run_critic(graph, fund_extractions, ctx)
+            if verifications:
+                total_issues = sum(len(v.issues_found) for v in verifications)
+                total_verified = sum(len(v.verified_fields) for v in verifications)
+                print(
+                    f"[Stage 6] Done: {total_verified} fields verified, "
+                    f"{total_issues} issues found",
+                    file=sys.stderr,
+                )
+                # Add verification notes to metadata
+                graph = _apply_verifications(graph, verifications)
+        else:
+            print("[Stage 6] Critic skipped (--no-critic)", file=sys.stderr)
+
     ctx.pdf_document.close()
     return graph
 
@@ -343,6 +361,112 @@ async def _run_table_readers(
         *(read_table(t) for t in plan.table_groups)
     )
     return [r for r in results if r is not None]
+
+
+async def _run_critic(
+    graph: ProspectusGraph,
+    fund_extractions: list[FundExtraction],
+    ctx: PipelineContext,
+) -> list[VerificationResult]:
+    """Run Critic agents in parallel, one per fund."""
+    print(
+        f"[Stage 6] Critic verifying {len(graph.sub_funds)} funds...",
+        file=sys.stderr,
+    )
+
+    semaphore = asyncio.Semaphore(ctx.config.max_concurrent)
+
+    async def verify_fund(
+        fund_ext: FundExtraction,
+    ) -> VerificationResult | None:
+        async with semaphore:
+            try:
+                input_text = _build_critic_input(fund_ext)
+                result = await Runner.run(
+                    critic_agent,
+                    input_text,
+                    context=ctx,
+                    max_turns=15,
+                )
+                return result.final_output
+            except Exception as e:
+                print(
+                    f"[Stage 6] Critic failed for {fund_ext.fund_name}: {e}",
+                    file=sys.stderr,
+                )
+                return None
+
+    results = await asyncio.gather(
+        *(verify_fund(fe) for fe in fund_extractions)
+    )
+    return [r for r in results if r is not None]
+
+
+def _build_critic_input(fund_ext: FundExtraction) -> str:
+    """Build input text for a Critic agent."""
+    parts: list[str] = [
+        f"# Verify Extraction: {fund_ext.fund_name}\n",
+    ]
+
+    if fund_ext.extracted_fields:
+        parts.append("## Extracted Fields")
+        for name, val in fund_ext.extracted_fields.items():
+            if isinstance(val, dict):
+                parts.append(
+                    f"  - {name}: value={val.get('value', '?')!r}, "
+                    f"source_page={val.get('source_page', '?')}, "
+                    f"source_quote={val.get('source_quote', '?')!r}"
+                )
+            else:
+                parts.append(f"  - {name}: {val!r}")
+
+    if fund_ext.raw_constraints:
+        parts.append("\n## Constraints")
+        for i, c in enumerate(fund_ext.raw_constraints):
+            if isinstance(c, dict):
+                parts.append(
+                    f"  [{i}] type={c.get('constraint_type', '?')}, "
+                    f"scope={c.get('scope', '?')}, "
+                    f"text={c.get('constraint_text', '?')!r}, "
+                    f"page={c.get('source_page', '?')}"
+                )
+
+    if fund_ext.share_classes:
+        parts.append("\n## Share Classes")
+        for sc in fund_ext.share_classes:
+            if isinstance(sc, dict):
+                name = sc.get("name", {})
+                name_str = name.get("value", name) if isinstance(name, dict) else name
+                parts.append(f"  - {name_str}")
+                for k, v in sc.items():
+                    if k == "name":
+                        continue
+                    if isinstance(v, dict) and "value" in v:
+                        parts.append(
+                            f"    {k}: {v['value']!r} (page {v.get('source_page', '?')})"
+                        )
+
+    return "\n".join(parts)
+
+
+def _apply_verifications(
+    graph: ProspectusGraph,
+    verifications: list[VerificationResult],
+) -> ProspectusGraph:
+    """Add verification results to the graph metadata."""
+    data = graph.model_dump()
+    notes = data["metadata"].get("agent_notes", [])
+
+    for v in verifications:
+        if v.issues_found:
+            for issue in v.issues_found:
+                notes.append(
+                    f"[critic] {v.fund_name}: {issue.issue_type} on "
+                    f"'{issue.field_name}' — {issue.description}"
+                )
+
+    data["metadata"]["agent_notes"] = notes
+    return ProspectusGraph.model_validate(data)
 
 
 def _build_extractor_input(
