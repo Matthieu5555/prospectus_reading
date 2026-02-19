@@ -56,3 +56,7 @@ class ExtractionError(FundreaderError):
 
 class ValidationError(FundreaderError):
     """Pydantic schema violation during output assembly."""
+
+    def __init__(self, message: str, *, details: str = "") -> None:
+        super().__init__(message)
+        self.details = details

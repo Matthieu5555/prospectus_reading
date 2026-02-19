@@ -148,9 +148,30 @@ async def _run_full(
     stdout: bool,
 ) -> None:
     """Run the full extraction pipeline."""
-    raise NotImplementedError(
-        "Full extraction pipeline not yet implemented. "
-        "Use --dry-run for understanding-only mode."
+    from fundreader.orchestrator.engine import run_extraction
+
+    graph = await run_extraction(pdf_path, config)
+
+    # Serialize ProspectusGraph to JSON
+    graph_json = json.dumps(graph.model_dump(), indent=2, default=str)
+
+    if stdout:
+        print(graph_json)
+    else:
+        out_file = output_dir / f"{pdf_path.stem}.json"
+        out_file.write_text(graph_json)
+        print(f"Output written to {out_file}", file=sys.stderr)
+
+    # Summary
+    n_funds = len(graph.sub_funds)
+    n_classes = sum(len(f.share_classes) for f in graph.sub_funds)
+    n_constraints = graph.metadata.constraint_count
+    cost = graph.metadata.total_cost_usd
+
+    print(
+        f"\nExtraction complete: {n_funds} funds, {n_classes} share classes, "
+        f"{n_constraints} constraints (${cost:.4f})",
+        file=sys.stderr,
     )
 
 
