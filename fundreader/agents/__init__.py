@@ -1,14 +1,18 @@
 """Agent registry for Fundreader v2.
 
 ALL_AGENTS maps agent role names to their Agent instances.
-Populated as each agent is implemented (Stories 2.1-2.3, 3.1-3.2, 4.1).
 """
-from __future__ import annotations
-from typing import TYPE_CHECKING
+from fundreader.agents.cartographer import cartographer_agent
+from fundreader.agents.scout import scout_agent
+from fundreader.agents.strategist import strategist_agent
 
-if TYPE_CHECKING:
-    from agents import Agent
-
-ALL_AGENTS: dict[str, Agent] = {}
+ALL_AGENTS = {
+    "cartographer": cartographer_agent,
+    "scout": scout_agent,
+    "strategist": strategist_agent,
+    # "extractor": added in Story 3.1
+    # "table_reader": added in Story 3.2
+    # "critic": added in Story 4.1
+}
 
 __all__ = ["ALL_AGENTS"]
