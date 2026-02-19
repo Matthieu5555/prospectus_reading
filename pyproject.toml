@@ -1,30 +1,32 @@
 [project]
 name = "fundreader"
-version = "0.1.0"
+version = "2.0.0"
 description = "Extract structured data from UCITS fund prospectuses using LLM agents"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
-    "pymupdf==1.26.6",
-    "pymupdf-layout==1.26.6",
-    "litellm>=1.0.0",
+    "openai-agents>=0.9.0",
+    "pymupdf>=1.27.0",
     "pydantic>=2.0.0",
     "python-dotenv>=1.0.0",
-    "rapidfuzz>=3.14.3",
-    "instructor>=1.12.0",
-    "json-repair>=0.30.0",
 ]
 
 [project.scripts]
 extract = "fundreader.cli:main"
-visualize = "visualizer.generate_html_report:main"
+
+[build-system]
+requires = ["setuptools>=75.0"]
+build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["fundreader*", "visualizer*"]
+include = ["fundreader*"]
 
 [dependency-groups]
 dev = [
-    "pytest>=9.0.2",
-    "pytest-asyncio>=1.3.0",
-    "vulture>=2.14",
+    "pytest>=9.0.0",
+    "pytest-asyncio>=0.24.0",
 ]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
